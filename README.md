@@ -1,139 +1,398 @@
-
 # ASME Speed Modeling Competition Platform
 
-A modern React + TypeScript application for managing ASME speed modeling competitions. Built with Vite, Supabase, and Framer Motion.
+A real-time engineering competition platform where participants download CAD drawings, create 3D models, calculate weights, and compete on a live leaderboard.
 
-##  Features
+## Live Demo
 
-- **Role-Based Access**
-  - Admin Dashboard with competition controls
-  - Participant Dashboard with submission interface
-  - Secure authentication and role management
-
-- **Competition Management**
-  - Real-time timer synchronization
-  - Start/pause/resume/stop competition controls
-  - Material type and reference weight settings
-  - Live participant tracking
-
-- **Submission Handling**
-  - CAD file upload/download
-  - Weight calculation submission
-  - Automated scoring system
-  - File validation and storage
-
-- **Live Leaderboard**
-  - Real-time updates
-  - Score-based ranking
-  - Animated new entries
-  - CSV export functionality
-
-- **Modern UI/UX**
-  - Responsive design
-  - Smooth animations
-  - Dark theme
-  - Loading states and error handling
-
-##  Tech Stack
-
-- **Frontend Framework**: React 18 with TypeScript
-- **Build Tool**: Vite
-- **Backend/Database**: Supabase
-- **Authentication**: Supabase Auth
-- **File Storage**: Supabase Storage
-- **State Management**: React Hooks + Context
-- **Styling**: Tailwind CSS
-- **Animations**: Framer Motion
-- **UI Components**: Radix UI
-
-##  Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/jadebluestar/ASME-Speedmodelling-Event-Portal.git
-   cd ASME-Speedmodelling-Event-Portal
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. Set up environment variables:
-   ```bash
-   cp .env.example .env
-   ```
-   Fill in your Supabase project URL and anon key in `.env`
-
-4. Start the development server:
-   ```bash
-   npm run dev
-   ```
-
-##  Configuration
-
-### Supabase Setup
-
-1. Create tables in your Supabase project:
-   - `participants`
-   - `submissions`
-   - `competition_status`
-   - `leaderboard`
-
-2. Enable realtime subscriptions for:
-   - Competition status updates
-   - Leaderboard changes
-   - Participant tracking
-
-3. Set up storage buckets for:
-   - CAD drawings
-   - Participant submissions
-
-### Environment Variables
-
-```env
-VITE_SUPABASE_URL=your-project-url
-VITE_SUPABASE_ANON_KEY=your-anon-key
-VITE_SUPABASE_STORAGE_BUCKET=submissions
-```
-
-##  Usage
-
-### Admin Dashboard
-
-1. Login as admin
-2. Set competition parameters (material type, reference weight)
-3. Upload CAD drawing
-4. Control competition flow (start/pause/stop)
-5. Monitor submissions and export results
-
-### Participant Dashboard
-
-1. Register/login as participant
-2. Download reference CAD drawing
-3. Create 3D model and calculate weight
-4. Submit model file and weight calculation
-5. View live leaderboard and status
-
-##  Contributing
-
-1. Fork the repository
-2. Create your feature branch: `git checkout -b feature/AmazingFeature`
-3. Commit your changes: `git commit -m 'Add some AmazingFeature'`
-4. Push to the branch: `git push origin feature/AmazingFeature`
-5. Open a pull request
-
-##  License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+[Deployed on Vercel](https://design-mania.vercel.app?utm_source=chatgpt.com)
 
 ---
 
-Built with ❤️ by ASME Student Section, KLSGIT  ## Supabase setup
+## Table of Contents
 
-  1. Copy `.env.example` to `.env` in the project root and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-  2. Create a `leaderboard` table and a `submissions` table in Supabase (simple columns: id, participant_id, name, weight, score, created_at).
-  3. Optionally create a Storage bucket (name from `VITE_SUPABASE_STORAGE_BUCKET`) for submission files and drawings.
+* Features
+* Tech Stack
+* Database Schema
+* Architecture
+* WebSocket vs Polling
+* Scoring System
+* File Storage
+* Installation
+* Environment Variables
+* Deployment
+* Security Notes
+* Troubleshooting
+* License
+* Contributors
 
-  After configuration run `npm i` then `npm run dev`.
-  
+---
+
+## Features
+
+### Admin Features
+
+* Start, pause, resume, and stop competition timer
+* Set material type and reference weight
+* Upload 2D CAD drawings
+* View real-time leaderboard
+* Export results to CSV
+* Reset competition (clears submissions while keeping participants)
+* Delete all participants permanently
+
+### Participant Features
+
+* Register with name, email, and college
+* Download CAD drawings
+* Upload CAD models (STEP, STL, IGES, ZIP)
+* Enter calculated weight
+* View synchronized real-time timer
+* Check submission status
+* Receive instant score calculation
+
+### Technical Features
+
+* Real-time synchronization using WebSockets
+* Responsive UI with Tailwind CSS
+* Animated engineering-themed background
+* Glassmorphism interface design
+* Framer Motion animations
+
+---
+
+## Tech Stack
+
+| Category    | Technology                     |
+| ----------- | ------------------------------ |
+| Frontend    | React 18 + TypeScript          |
+| Build Tool  | Vite                           |
+| Styling     | Tailwind CSS                   |
+| Animations  | Framer Motion                  |
+| 3D Graphics | Three.js + React Three Fiber   |
+| Database    | Supabase (PostgreSQL)          |
+| Real-time   | Supabase Realtime (WebSockets) |
+| Deployment  | Vercel                         |
+
+---
+
+## Database Schema
+
+### Competitions Table
+
+```sql
+CREATE TABLE competitions (
+  id               INTEGER PRIMARY KEY DEFAULT 1,
+  status           TEXT NOT NULL DEFAULT 'waiting',
+  reference_weight DECIMAL(10,3) DEFAULT 0,
+  material         TEXT NOT NULL DEFAULT '',
+  drawing_url      TEXT,
+  elapsed          INTEGER NOT NULL DEFAULT 0,
+  started_at       TIMESTAMPTZ,
+  paused_at        TIMESTAMPTZ,
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+```
+
+### Participants Table
+
+```sql
+CREATE TABLE participants (
+  id               SERIAL PRIMARY KEY,
+  name             TEXT NOT NULL,
+  email            TEXT NOT NULL UNIQUE,
+  college          TEXT NOT NULL,
+  has_submitted    BOOLEAN NOT NULL DEFAULT FALSE,
+  submitted_weight DECIMAL(10,3),
+  file_url         TEXT,
+  score            DECIMAL(6,2),
+  weight_score     DECIMAL(6,2),
+  time_score       INTEGER,
+  time_taken       INTEGER,
+  weight_delta     DECIMAL(10,3),
+  time_submitted   TIMESTAMPTZ,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+```
+
+---
+
+## Architecture
+
+### Single Source of Truth Pattern
+
+The platform uses a centralized hook (`useCompetition.ts`) responsible for:
+
+* Managing competition state
+* Managing participant state
+* Handling WebSocket subscriptions
+* Synchronizing timers across all clients
+
+```text
+┌─────────────────────────────────────────────────────────┐
+│                   useCompetition                       │
+│                                                         │
+│  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐       │
+│  │ Competition │ │ Participants│ │ Leaderboard │       │
+│  │    State    │ │    State    │ │    State    │       │
+│  └─────────────┘ └─────────────┘ └─────────────┘       │
+│                         │                               │
+│               ┌─────────▼─────────┐                     │
+│               │ WebSocket Layer   │                     │
+│               │   Subscriptions   │                     │
+│               └─────────┬─────────┘                     │
+└─────────────────────────┼───────────────────────────────┘
+                          │
+                          ▼
+                 ┌──────────────────┐
+                 │    Supabase      │
+                 │   PostgreSQL     │
+                 └──────────────────┘
+```
+
+---
+
+## WebSocket vs Polling
+
+### Why WebSockets Were Chosen
+
+| Feature               | WebSocket            | Polling                          |
+| --------------------- | -------------------- | -------------------------------- |
+| Update Speed          | Instant              | Delayed                          |
+| Network Usage         | Low                  | High                             |
+| Server Load           | Lower                | Higher                           |
+| Timer Accuracy        | High precision       | Can drift                        |
+| User Experience       | Real-time            | Noticeable lag                   |
+| Competition Integrity | Fair synchronization | Potential timing inconsistencies |
+
+### Timer Synchronization Flow
+
+```ts
+const start = async () => {
+  const now = new Date().toISOString();
+
+  await supabase
+    .from('competitions')
+    .update({
+      status: 'active',
+      started_at: now,
+      elapsed: 0
+    })
+    .eq('id', 1);
+};
+
+// Every client calculates elapsed time locally
+const elapsed = (Date.now() - started_at) / 1000;
+```
+
+All clients remain synchronized because they derive time from the same `started_at` value.
+
+---
+
+## Scoring System
+
+### Weight Score
+
+```text
+Weight Score =
+100 - (
+  |submitted_weight - reference_weight|
+  / reference_weight
+  × 100
+)
+```
+
+### Time Bonus
+
+```text
+Time Bonus = max(0, 240 - time_taken_seconds)
+```
+
+### Time Score
+
+```text
+Time Score = 800 + Time Bonus
+```
+
+### Normalized Time Score
+
+```text
+Normalized Time Score =
+((Time Score - 800) / 240) × 100
+```
+
+### Final Score
+
+```text
+Final Score =
+(Weight Score × 0.7) +
+(Normalized Time Score × 0.3)
+```
+
+---
+
+## File Storage
+
+### Storage Buckets
+
+| Bucket          | Purpose             | File Types                         |
+| --------------- | ------------------- | ---------------------------------- |
+| `admin-drawing` | Admin CAD uploads   | PDF, PNG, JPG, DWG, DXF, STEP, STL |
+| `submissions`   | Participant uploads | STEP, STL, IGES, ZIP, RAR          |
+
+* Maximum file size: 50 MB per upload
+
+---
+
+## Installation
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/jadebluestar/Design-Mania.git
+cd Design-Mania
+```
+
+### 2. Install Dependencies
+
+```bash
+npm install
+```
+
+### 3. Copy Environment Variables
+
+```bash
+cp .env.example .env
+```
+
+### 4. Configure Environment Variables
+
+```env
+VITE_SUPABASE_URL=your_supabase_url
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+```
+
+### 5. Run Database Migrations
+
+Run the provided SQL schema inside the Supabase SQL Editor.
+
+### 6. Start Development Server
+
+```bash
+npm run dev
+```
+
+---
+
+## Environment Variables
+
+```env
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+---
+
+## Deployment
+
+### Install Vercel CLI
+
+```bash
+npm install -g vercel
+```
+
+### Deploy
+
+```bash
+vercel
+```
+
+### Configure Environment Variables in Vercel
+
+Add:
+
+```env
+VITE_SUPABASE_URL
+VITE_SUPABASE_ANON_KEY
+```
+
+### Add Vercel URL to Supabase Allowed Origins
+
+```text
+https://design-mania.vercel.app
+```
+
+Path:
+
+```text
+Supabase Dashboard → Settings → API → Additional Allowed Origins
+```
+
+---
+
+## UI Features
+
+### Engineering-Themed Interface
+
+* Glassmorphism panels
+* Grid-based technical backgrounds
+* Monospace typography
+* Animated lighting effects
+* Technical corner borders
+
+### 3D Background
+
+* Rotating mechanical components
+* Particle effects
+* Interactive camera movement
+* Mouse-follow glow effects
+
+### Animations
+
+* Framer Motion transitions
+* Real-time animated timer digits
+* Interactive hover states
+* Loading indicators
+
+---
+
+## Security Notes
+
+* `.env` is excluded using `.gitignore`
+* File uploads include validation and size limits
+* Basic email validation implemented
+* Row Level Security (RLS) currently disabled for trusted local-network usage
+
+---
+
+## Troubleshooting
+
+### Timer Not Syncing
+
+* Verify WebSocket connection in browser console
+* Ensure `started_at` is being updated correctly
+* Confirm all systems use UTC time
+
+### File Upload Failures
+
+* Ensure file size is under 50 MB
+* Verify storage buckets exist
+* Check Supabase storage policies
+
+### Login Issues
+
+* Verify admin credentials
+* Check Supabase connectivity
+* Ensure required database tables exist
+
+---
+
+## License
+
+MIT License
+
+Created for the ASME Student Section at KLSGIT.
+
+---
+
+## Contributors
+
+Built by the ASME Student Section KLSGIT.
