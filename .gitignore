@@ -1,0 +1,13 @@
+node_modules
+.env
+dist
+build
+*.log
+*.tmp
+*.cache
+*.bak
+*.swp
+.DS_Store
+.idea
+
+    
